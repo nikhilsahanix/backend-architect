@@ -1,0 +1,81 @@
+# .github/workflows/ci.yml — emitted by the backend-architect skill.
+# The post-generation validation gate, run on every push and PR. Replace the
+# {{PLACEHOLDER}} steps with your framework's commands (see the scaffolding reference for
+# your language). The security and secrets jobs are framework-agnostic — keep them.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: lint · type · test · audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # --- Set up the runtime (replace for your language) -------------------------------
+      # Python:  uses: actions/setup-python@v5  with: { python-version: "3.11" }
+      # Node:    uses: actions/setup-node@v4     with: { node-version: "20" }
+      # Go:      uses: actions/setup-go@v5       with: { go-version: "1.22" }
+      # Java:    uses: actions/setup-java@v4     with: { distribution: temurin, java-version: "21" }
+      - name: Set up runtime
+        run: echo "{{SETUP_RUNTIME_STEP}}"
+
+      - name: Install dependencies
+        run: {{INSTALL_COMMAND}}
+
+      - name: Lint + format check
+        run: {{LINT_COMMAND}}        # ruff check . / eslint . / golangci-lint run / spotless:check
+
+      - name: Type check
+        run: {{TYPECHECK_COMMAND}}   # mypy --strict / tsc --noEmit / staticcheck ./...
+
+      - name: Tests
+        run: {{TEST_COMMAND}}        # pytest -x / jest / go test ./... / mvn test
+
+      - name: Dependency audit (catch known-vuln & verify packages exist)
+        run: {{AUDIT_COMMAND}}       # pip-audit / npm audit --audit-level=high / go mod verify
+
+      - name: Architecture / dependency-direction check
+        run: {{ARCH_CHECK_COMMAND}}  # import-linter / dependency-cruiser / ArchUnit
+
+  security-scan:
+    name: SAST (semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semgrep
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: >-
+            p/owasp-top-ten
+            p/secrets
+            {{EXTRA_SEMGREP_CONFIG}}   # e.g. p/python p/javascript p/golang
+
+  secrets-scan:
+    name: secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Optional but recommended: generate an SBOM (A03:2025 — supply chain).
+  sbom:
+    name: SBOM (CycloneDX)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate SBOM
+        run: echo "{{SBOM_COMMAND}}"  # e.g. cyclonedx-py / cyclonedx-npm / cyclonedx-gomod

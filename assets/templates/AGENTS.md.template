@@ -1,0 +1,99 @@
+# AGENTS.md — Rules for AI agents editing this project
+
+> Emitted by the **backend-architect** skill. Keep this file at the project root. Any AI
+> agent (or human) modifying this codebase MUST read and follow these rules so the
+> structure stays consistent with the original scaffold. Replace every `{{PLACEHOLDER}}`.
+
+## Project facts
+
+- **Name**: {{PROJECT_NAME}}
+- **Architecture**: {{ARCHITECTURE}}  <!-- e.g. Modular Monolith (domain-package layout) -->
+- **Language / framework**: {{LANGUAGE_FRAMEWORK}}
+- **Datastore**: {{DATASTORE}}  <!-- e.g. PostgreSQL + Redis -->
+- **Bounded contexts**: {{DOMAIN_LIST}}  <!-- e.g. auth, users, billing, ... -->
+- **Decision record**: see `docs/adr/ADR-0001-architecture-choice.md`
+
+## Layout & file template
+
+- Organize by **bounded context (business domain)**, never by technical layer.
+- Every domain uses the **identical file template** — to add a feature, copy an existing
+  domain and rename. Do not invent a new structure.
+- File template per domain: {{FILE_TEMPLATE}}
+  <!-- FastAPI: router.py / schemas.py / models.py / service.py / dependencies.py /
+       config.py / constants.py / exceptions.py / utils.py -->
+- The filename is a contract: `router/controller`=HTTP only, `service`=business logic,
+  `models/entities`=ORM, `schemas/dto`=wire shape.
+
+## Generation / edit order
+
+When adding or changing a domain, work in this order (fewest forward references):
+
+```
+{{GENERATION_ORDER}}
+```
+<!-- e.g. models -> schemas -> service -> dependencies -> router -> wire into main -->
+
+## Import discipline (hard rules)
+
+- **Explicit, named imports only.** No wildcards. No paths deeper than 2 levels.
+  - Good: `{{GOOD_IMPORT_EXAMPLE}}`
+  - Bad:  `{{BAD_IMPORT_EXAMPLE}}`
+- **Single dependency direction**: Domain ← Application ← Infrastructure ← Web. If you find
+  yourself importing "upward," you are wrong — invert the dependency.
+- DI wiring lives in a single file per module ({{DI_FILE}}).
+
+## Compatibility matrix (pinned — read before importing anything)
+
+| Package | Version | Notes |
+|---|---|---|
+{{COMPATIBILITY_MATRIX_ROWS}}
+
+Do not import a package that is not in this matrix without adding it here first and pinning
+its version. Verify every package actually exists before committing (the #1 LLM failure is
+hallucinated packages).
+
+## Security rules (always-on — do not weaken)
+
+- AuthN: OIDC + PKCE; RS256 JWT; access ~15 min; refresh single-use, rotated, with
+  family-based reuse detection. Refresh tokens in HttpOnly+Secure+SameSite=Strict cookies —
+  **never `localStorage`**.
+- AuthZ: deny-by-default; coarse RBAC at middleware -> {{POLICY_ENGINE}} -> record-ownership
+  check in the service layer.
+- Validate every request body and query. Parameterized queries only.
+- Rate-limit at the gateway; tighten `/login`, `/signup`, `/password-reset`; return 429 +
+  Retry-After.
+- Catch **specific** exceptions only — never a bare catch-all around route bodies. No stack
+  traces in production responses.
+- No secrets in code. Env vars must match `.env.example` and `docker-compose.yml`. `gitleaks`
+  runs in pre-commit and CI.
+- TLS 1.3 only; HSTS; strict CSP; CORS allow-list.
+
+## Structural constraints
+
+- File size: soft ≤ 400 lines, hard ≤ 800. Past the hard cap, split by use case.
+- One Aggregate Root per write transaction.
+- Per-domain settings with an env prefix (`{{ENV_PREFIX_CONVENTION}}`). No god-config.
+- {{ASYNC_DISCIPLINE_NOTE}}
+  <!-- Python: blocking I/O inside `async def` is forbidden — use sync def or run_in_threadpool -->
+
+## Anti-pattern checklist (self-review before every commit)
+
+{{ANTI_PATTERN_CHECKLIST}}
+<!-- Pull the framework-specific list from the relevant scaffolding reference, e.g. for
+     FastAPI: no requests.get/time.sleep in async def; import jwt (PyJWT) not jose;
+     Annotated[T, Depends()] not default-arg Depends(); no bare except Exception; etc. -->
+
+## Validation gate (run before declaring done; fail fast)
+
+```
+{{VALIDATION_COMMANDS}}
+```
+<!-- e.g. ruff check --fix && ruff format && mypy --strict && pytest -x &&
+     pip-audit && semgrep ... && gitleaks detect -->
+
+On any failure, attempt one fix; if it fails twice, stop and ask a human.
+
+## Observability (already wired — keep it)
+
+- OpenTelemetry traces/metrics/logs; `/healthz`, `/readyz`, `/metrics`; correlation-ID
+  middleware propagating `traceparent`; structured JSON logs.

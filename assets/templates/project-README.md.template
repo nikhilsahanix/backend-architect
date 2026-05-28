@@ -1,0 +1,85 @@
+# {{PROJECT_NAME}}
+
+{{ONE_LINE_DESCRIPTION}}
+
+> Scaffolded by the **backend-architect** skill. Architecture: **{{ARCHITECTURE}}**,
+> built with **{{LANGUAGE_FRAMEWORK}}**. See `docs/adr/ADR-0001-architecture-choice.md`
+> for why, and `AGENTS.md` for the rules any AI agent must follow when editing this code.
+
+## Architecture at a glance
+
+- **Pattern**: {{ARCHITECTURE}}
+- **Bounded contexts**: {{DOMAIN_LIST}}
+- **Datastore**: {{DATASTORE}}
+- **Auth**: OIDC + PKCE, RS256 JWT (~15 min access), rotating single-use refresh tokens
+  with reuse detection, HttpOnly cookies.
+- **Authorization**: deny-by-default — RBAC at middleware -> {{POLICY_ENGINE}} ->
+  record-ownership checks in services.
+- **Observability**: OpenTelemetry; `/healthz`, `/readyz`, `/metrics`; correlation IDs.
+
+## Prerequisites
+
+- {{RUNTIME_REQUIREMENT}}  <!-- e.g. Python 3.11+, Node 20+, Go 1.22+, JDK 21 -->
+- Docker + Docker Compose
+
+## Quickstart
+
+```bash
+# 1. Copy and fill environment variables (never commit the real .env)
+cp .env.example .env
+
+# 2. Start dependencies (db, redis, OPA sidecar, OTel collector) + the app
+docker compose up --build
+
+# 3. The API is now at http://localhost:{{PORT}}
+#    Health:    http://localhost:{{PORT}}/healthz
+#    Readiness: http://localhost:{{PORT}}/readyz
+#    Metrics:   http://localhost:{{PORT}}/metrics
+```
+
+### Run locally (without Docker)
+
+```bash
+{{LOCAL_RUN_COMMANDS}}
+```
+
+### Database migrations
+
+```bash
+{{MIGRATION_COMMANDS}}
+```
+
+## Project structure
+
+```
+{{DIRECTORY_TREE}}
+```
+
+Each domain folder follows the same file template. To add a feature, copy an existing
+domain and rename — do not invent a new layout. See `AGENTS.md`.
+
+## Testing & quality gate
+
+```bash
+{{VALIDATION_COMMANDS}}
+```
+
+CI runs lint, type-check, tests, dependency audit, `semgrep`, and `gitleaks` on every PR
+(`.github/workflows/ci.yml`).
+
+## Security
+
+This service ships with an always-on baseline aligned to OWASP Top 10:2025 and NIST
+SP 800-207 zero-trust. Do not weaken it. Highlights: parameterized queries only, validated
+inputs, rate-limited auth endpoints, TLS 1.3, strict CORS/CSP, secrets via {{SECRETS_BACKEND}},
+specific-exception error handling. Report security issues to {{SECURITY_CONTACT}}.
+
+## Configuration
+
+Environment variables are documented in `.env.example`. Each bounded context has its own
+settings with the `{{ENV_PREFIX_CONVENTION}}` prefix. The same variable names appear in
+`.env.example`, `docker-compose.yml`, and the code — keep them in sync.
+
+## License
+
+{{LICENSE}}

@@ -1,0 +1,76 @@
+# docker-compose.yml — emitted by the backend-architect skill.
+# Brings up the app plus its always-on dependencies: Postgres, Redis, an OPA policy
+# sidecar, and an OpenTelemetry collector. Replace {{PLACEHOLDER}} values and the image/
+# build details for your chosen framework.
+
+services:
+  app:
+    build: .
+    ports:
+      - "{{PORT}}:{{PORT}}"
+    env_file:
+      - .env
+    environment:
+      # These must match names used in code and in .env.example.
+      DATABASE_URL: postgresql://{{DB_USER}}:{{DB_PASSWORD}}@db:5432/{{DB_NAME}}
+      REDIS_URL: redis://redis:6379/0
+      OPA_URL: http://opa:8181
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      ENVIRONMENT: local
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      opa:
+        condition: service_started
+    # The app should expose /readyz; orchestration uses it in real deployments.
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: {{DB_USER}}
+      POSTGRES_PASSWORD: {{DB_PASSWORD}}
+      POSTGRES_DB: {{DB_NAME}}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U {{DB_USER}} -d {{DB_NAME}}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  # Open Policy Agent — fine-grained, deny-by-default authorization (A01:2025).
+  # Mount your Rego policies into /policies.
+  opa:
+    image: openpolicyagent/opa:latest
+    command:
+      - "run"
+      - "--server"
+      - "--addr=0.0.0.0:8181"
+      - "--log-level=info"
+      - "/policies"
+    ports:
+      - "8181:8181"
+    volumes:
+      - ./policies:/policies:ro
+
+  # OpenTelemetry collector — receives traces/metrics/logs from the app.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+
+volumes:
+  db-data:

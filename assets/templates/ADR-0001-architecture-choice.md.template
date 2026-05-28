@@ -1,0 +1,89 @@
+# ADR-0001 — Backend Architecture Choice
+
+- **Status**: Accepted
+- **Date**: {{DATE}}
+- **Deciders**: {{DECIDERS}}
+- **Decided with**: the `backend-architect` skill (deterministic rules + weighted scoring)
+
+## Context
+
+{{PROJECT_NAME}} needs a backend architecture. We captured the project's parameters and ran
+them through the decision matrix (deterministic threshold rules first, then the weighted
+scoring model with a Monte Carlo check for ambiguity).
+
+### Inputs captured
+
+| Parameter | Value |
+|---|---|
+| Team size (now / ~12mo) | {{TEAM_SIZE}} |
+| Average req/s | {{AVG_RPS}} |
+| Peak req/s (burstiness) | {{PEAK_RPS}} |
+| p95 latency budget | {{LATENCY_P95_MS}} ms |
+| Bounded contexts (count / names) | {{DOMAIN_COUNT}} — {{DOMAIN_LIST}} |
+| Tech heterogeneity | {{TECH_HETEROGENEITY}} |
+| Compliance | {{COMPLIANCE}} |
+| Ops maturity | {{OPS_MATURITY}} |
+| Data consistency | {{DATA_CONSISTENCY}} |
+| Independent-deploy pressure | {{DEPLOY_PRESSURE}} |
+| Budget | {{BUDGET}} |
+| Deployment target | {{DEPLOY_TARGET}} |
+
+## Decision
+
+**Chosen architecture: {{ARCHITECTURE}}**
+**Language / framework: {{LANGUAGE_FRAMEWORK}}**
+
+### How we got here
+
+1. **Deterministic rules**: {{DETERMINISTIC_RESULT}}
+   <!-- e.g. "Rule 2 (MONOLITH_FIRST) fired: team <= 20, peak < 1000 req/s, no strong
+        deploy pressure, strong consistency required." OR "No single rule fired cleanly;
+        fell through to weighted scoring." -->
+
+2. **Weighted score** (`scripts/score_architecture.py`): **S = {{WEIGHTED_SCORE}}**, which
+   falls in the **{{BAND}}** band.
+
+   Per-dimension contributions:
+   ```
+   {{DIMENSION_BREAKDOWN}}
+   ```
+   <!-- paste the script's per-dimension output -->
+
+3. **Monte Carlo distribution** ({{SAMPLES}} samples, each dimension ~ N(score, 1)):
+   ```
+   {{DISTRIBUTION}}
+   ```
+   Second-band mass: {{SECOND_BAND_MASS}}. {{HUMAN_FLAG_NOTE}}
+   <!-- If >30%, note the clarifying question asked and the human decision made. -->
+
+> Scoring note: the three penalty dimensions (data consistency, latency, budget) carry
+> negative weights — strong consistency, tight latency, and a lean budget each lower the
+> microservices score, because they make distribution harder. A lean budget therefore
+> actively penalizes microservices; a generous budget is neutral.
+
+## Consequences
+
+**Positive**
+- {{POSITIVE_CONSEQUENCES}}
+
+**Negative / trade-offs**
+- {{NEGATIVE_CONSEQUENCES}}
+
+**Failure modes to watch** (from the paradigm card for this choice)
+- {{FAILURE_MODES}}
+
+## Re-evaluation triggers
+
+Re-run the decision matrix when any of these occur:
+- Team grows 50%+.
+- A new compliance regime applies.
+- Traffic steps up 10×.
+- A hot path's p95 exceeds 200 ms (consider extracting that path via the Strangler Fig).
+- An acquisition or merger.
+
+## Alternatives considered
+
+- {{ALTERNATIVES}}
+  <!-- e.g. "Full microservices — rejected: team and ops maturity below thresholds; would
+       create a distributed monolith. Serverless — rejected: sustained traffic and strong
+       consistency requirements." -->
